@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Tabu Arena Online — Zero Presji Edition</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&family=Outfit:wght@400;600;800;900&display=swap" rel="stylesheet">
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <style>
+    * { font-family: 'Outfit', sans-serif; touch-action: manipulation; user-select: none; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+    @keyframes cardSwap {
+      0% { opacity: 0.2; transform: scale(0.95) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes shakeErr {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-10px); }
+      40%, 80% { transform: translateX(10px); }
+    }
+    @keyframes successGlow {
+      0% { box-shadow: 0 0 0px rgba(16, 185, 129, 0); }
+      50% { box-shadow: 0 0 30px rgba(16, 185, 129, 0.7); }
+      100% { box-shadow: 0 0 0px rgba(16, 185, 129, 0); }
+    }
+    @keyframes dangerPulse {
+      0%, 100% { border-color: rgba(239, 68, 68, 0.4); box-shadow: 0 0 12px rgba(239, 68, 68, 0.2); }
+      50% { border-color: rgba(239, 68, 68, 1); box-shadow: 0 0 28px rgba(239, 68, 68, 0.7); }
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-180px) scale(1.4); }
+    }
+
+    .animate-card { animation: cardSwap 0.22s ease-out forwards; }
+    .animate-shake { animation: shakeErr 0.3s ease-in-out; }
+    .animate-success { animation: successGlow 0.35s ease-out; }
+    .animate-danger { animation: dangerPulse 0.9s infinite; }
+    .floating-emoji { position: fixed; bottom: 80px; font-size: 2.5rem; pointer-events: none; z-index: 100; animation: floatUp 1.8s ease-out forwards; }
+
+    .glass-panel { background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(16px); }
+    .jopek-glow { box-shadow: 0 0 20px rgba(245, 158, 11, 0.6); border-color: #f59e0b !important; }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white min-h-screen flex flex-col justify-between p-3 sm:p-4 relative overflow-x-hidden">
+
+  <div id="emoji-container"></div>
+
+  <div id="role-screen" class="max-w-md mx-auto w-full my-auto space-y-4 animate-card">
+    <div class="text-center space-y-1">
+      <div class="inline-block px-3 py-1 bg-amber-500/10 border border-amber-500/30 rounded-full text-[10px] font-black text-amber-400 uppercase tracking-widest mb-1">
+        Edycja Party / Zero Presji 🚀
+      </div>
+      <h1 class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 tracking-wider drop-shadow-md">
+        TABU ARENA
+      </h1>
+      <p class="text-slate-400 text-xs font-semibold">Sędzia + Opisujący Na Żywo 🔥</p>
+    </div>
+
+    <div class="glass-panel p-5 rounded-3xl border border-slate-800 space-y-4 shadow-2xl relative">
+      <div class="space-y-1.5">
+        <label class="block text-[10px] uppercase text-slate-400 font-extrabold tracking-wider text-center">Własne Nazwy Drużyn</label>
+        <div class="grid grid-cols-2 gap-2">
+          <input type="text" id="custom-team1" value="ALFA" placeholder="Drużyna 1" onchange="updateTeamNamesFromInput()" class="bg-slate-950/80 border border-amber-500/40 rounded-xl p-2.5 text-xs text-amber-300 font-black text-center uppercase focus:outline-none focus:border-amber-400">
+          <input type="text" id="custom-team2" value="BETA" placeholder="Drużyna 2" onchange="updateTeamNamesFromInput()" class="bg-slate-950/80 border border-blue-500/40 rounded-xl p-2.5 text-xs text-blue-300 font-black text-center uppercase focus:outline-none focus:border-blue-400">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div class="space-y-1">
+          <label class="block text-[10px] uppercase text-slate-400 font-extrabold tracking-wider text-center">Czas Tury</label>
+          <select id="select-round-time" class="w-full bg-slate-950 border border-slate-800 text-amber-300 font-bold p-2.5 rounded-xl text-xs text-center focus:outline-none">
+            <option value="45">45 Sekund</option>
+            <option value="60" selected>60 Sekund</option>
+            <option value="90">90 Sekund</option>
+          </select>
+        </div>
+        <div class="space-y-1">
+          <label class="block text-[10px] uppercase text-slate-400 font-extrabold tracking-wider text-center">Cel Zwycięstwa</label>
+          <select id="select-win-score" class="w-full bg-slate-950 border border-slate-800 text-amber-300 font-bold p-2.5 rounded-xl text-xs text-center focus:outline-none">
+            <option value="10">10 Punktów</option>
+            <option value="15" selected>15 Punktów</option>
+            <option value="20">20 Punktów</option>
+            <option value="0">Bez limitu</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex justify-between items-center px-1">
+          <label class="text-[10px] uppercase text-slate-400 font-extrabold tracking-wider">Kategorie Meczowe</label>
+          <button onclick="toggleCustomCardModal(true)" class="text-[10px] text-amber-400 font-black underline uppercase">➕ Dodaj Własne Hasło</button>
+        </div>
+        <div id="categories-checkboxes" class="grid grid-cols-2 gap-1.5 text-[10px] max-h-28 overflow-y-auto p-2 bg-slate-950/60 rounded-xl border border-slate-800"></div>
+      </div>
+
+      <button onclick="setupHost()" class="w-full bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black p-3.5 rounded-2xl shadow-lg shadow-amber-500/20 uppercase text-xs tracking-wide transition-all active:scale-95 flex items-center justify-center gap-2">
+        <span>👑</span> Stwórz Pokój (Sędzia / Host)
+      </button>
+
+      <div class="relative flex py-1 items-center">
+        <div class="flex-grow border-t border-slate-800"></div>
+        <span class="flex-shrink mx-4 text-slate-600 text-[10px] uppercase font-extrabold tracking-wider">LUB DOŁĄCZ</span>
+        <div class="flex-grow border-t border-slate-800"></div>
+      </div>
+
+      <div class="space-y-2.5">
+        <input type="text" id="player-name" placeholder="Twoja Ksywa / Nick" class="w-full bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-amber-400 transition">
+        <input type="text" id="join-code" placeholder="Kod Pokoju (np. 1234)" class="w-full bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-xs text-white uppercase tracking-widest focus:outline-none focus:border-amber-400 transition font-mono text-center">
+        
+        <div class="grid grid-cols-2 gap-2 pt-0.5">
+          <button onclick="joinGame('1')" id="join-team1-btn" class="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-black p-3 rounded-xl text-xs uppercase transition active:scale-95 truncate">
+            🔥 Dołącz do ALFA
+          </button>
+          <button onclick="joinGame('2')" id="join-team2-btn" class="bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/40 text-blue-300 font-black p-3 rounded-xl text-xs uppercase transition active:scale-95 truncate">
+            ⚡ Dołącz do BETA
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="host-screen" class="hidden max-w-md mx-auto w-full flex-col justify-between flex-1 space-y-2">
+    <div class="space-y-2">
+      <div class="bg-amber-500/10 border border-amber-500/30 p-2 rounded-2xl flex justify-between items-center px-3.5 backdrop-blur-md">
+        <div>
+          <p class="text-[9px] text-amber-400 font-extrabold uppercase tracking-wider">Kod Pokoju:</p>
+          <p id="display-room-code" class="text-xl font-black text-amber-300 tracking-widest font-mono">TABU-....</p>
+        </div>
+        <div class="flex gap-1.5">
+          <button onclick="toggleWheelModal(true)" class="bg-amber-500/20 border border-amber-500/40 p-2 rounded-xl text-xs font-black text-amber-300 active:scale-95 transition">🎡 Koło</button>
+          <button onclick="toggleQRModal(true)" class="bg-slate-800 border border-slate-700 p-2 rounded-xl text-xs font-bold text-amber-300 active:scale-95 transition">📲 QR</button>
+          <button onclick="toggleAudioMute()" id="mute-btn" class="bg-slate-800 border border-slate-700 p-2 rounded-xl text-xs font-bold text-slate-300 active:scale-95 transition">🔊</button>
+        </div>
+      </div>
+
+      <div id="host-turn-banner" class="bg-amber-500/20 border border-amber-500/60 p-2 rounded-xl text-center text-amber-300 font-black text-xs uppercase tracking-wider shadow-lg animate-pulse">
+        🔥 TERAZ GRA: DRUŻYNA ALFA
+      </div>
+      <div id="active-challenge-banner" class="hidden bg-purple-500/20 border border-purple-500/50 p-1.5 rounded-xl text-center text-purple-300 font-bold text-[10px] uppercase">
+        🎡 Wyzwanie Koła: <span id="challenge-text-host">Brak</span>
+      </div>
+
+      <div id="host-timer-card" class="relative overflow-hidden bg-slate-900/90 p-2.5 rounded-2xl border border-slate-800 text-center transition">
+        <div id="host-progress-bar" class="absolute top-0 left-0 bottom-0 bg-red-500/15 transition-all duration-300 ease-linear" style="width: 100%;"></div>
+
+        <div class="grid grid-cols-3 gap-2 items-center relative z-10">
+          <div id="host-box-team1" class="p-2 rounded-xl border border-amber-500/50 bg-amber-500/10 transition">
+            <p id="host-card-name1" class="text-[9px] font-black text-amber-400 uppercase truncate">ALFA</p>
+            <p id="host-score-1" class="text-2xl font-black text-amber-300 font-mono">0</p>
+          </div>
+
+          <div class="flex flex-col items-center justify-center">
+            <span class="text-[9px] text-slate-400 font-extrabold uppercase mb-0.5">Czas</span>
+            <span id="host-timer" class="text-2xl font-black text-red-500 bg-slate-950 px-2.5 py-0.5 rounded-xl border border-red-500/30 font-mono">60s</span>
+          </div>
+
+          <div id="host-box-team2" class="p-2 rounded-xl border border-slate-800 bg-slate-950/40 opacity-50 transition">
+            <p id="host-card-name2" class="text-[9px] font-black text-blue-400 uppercase truncate">BETA</p>
+            <p id="host-score-2" class="text-2xl font-black text-blue-300 font-mono">0</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 bg-slate-900/70 p-2 rounded-xl border border-slate-800/80 text-[10px]">
+        <div>
+          <span id="host-list-label1" class="font-bold text-amber-400 block truncate">🔥 ALFA:</span>
+          <ul id="host-list-1" class="text-slate-300 truncate text-[10px]"></ul>
+        </div>
+        <div>
+          <span id="host-list-label2" class="font-bold text-blue-400 block truncate">⚡ BETA:</span>
+          <ul id="host-list-2" class="text-slate-300 truncate text-[10px]"></ul>
+        </div>
+      </div>
+    </div>
+
+    <div id="host-card-container" class="bg-slate-900 rounded-3xl border-2 border-slate-800 p-4 my-1 text-center flex-1 flex flex-col justify-between shadow-2xl relative overflow-hidden transition-all duration-150 animate-card">
+      <div class="flex justify-between items-center">
+        <span id="card-cat" class="text-[10px] font-black uppercase text-amber-400 bg-amber-500/10 px-3 py-0.5 rounded-full border border-amber-500/20">Kategoria</span>
+        <div class="flex items-center gap-1.5">
+          <span id="jopek-badge" class="hidden text-[9px] font-black uppercase text-amber-950 bg-amber-400 px-2 py-0.5 rounded-md font-mono animate-bounce">🃏 JOPEK x2!</span>
+          <span id="cards-left" class="text-[10px] text-slate-500 font-bold">Karty: 0</span>
+        </div>
+      </div>
+
+      <div class="py-1">
+        <h2 id="card-word" class="text-3xl font-black text-white uppercase tracking-wide drop-shadow-md">HASŁO</h2>
+      </div>
+
+      <div class="bg-slate-950/90 rounded-2xl p-3 border border-red-500/20 shadow-inner space-y-2">
+        <p class="text-[10px] font-extrabold text-red-400 uppercase tracking-widest">⛔ 4 Słowa Tabu</p>
+        <div id="card-taboo" class="grid grid-cols-2 gap-2"></div>
+      </div>
+
+      <div class="mt-2 text-left bg-slate-950/50 p-1.5 rounded-xl border border-slate-800/80">
+        <p class="text-[8px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Ostatnie akcje tury:</p>
+        <div id="turn-history-list" class="flex flex-wrap gap-1 text-[9px] font-bold text-slate-400 min-h-[18px]">
+          <span class="text-slate-600 italic">Brak akcji w tej turze</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="space-y-1.5">
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="addPoint(1)" class="bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black py-3 rounded-xl text-xs uppercase shadow-lg shadow-emerald-900/20 transition active:scale-95">✅ Trafienie</button>
+        <button onclick="addPoint(0)" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-slate-300 font-bold py-3 rounded-xl text-xs uppercase transition active:scale-95">⏩ Pas (0)</button>
+        <button onclick="addPoint(-1)" class="bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black py-3 rounded-xl text-xs uppercase shadow-lg shadow-red-900/20 transition active:scale-95">⛔ Tabu (-1)</button>
+      </div>
+
+      <div class="grid grid-cols-5 gap-1.5">
+        <button id="toggle-timer-btn" onclick="toggleTimer()" class="bg-slate-800 border border-slate-700 text-amber-400 font-bold py-2 rounded-xl text-[9px] uppercase transition active:scale-95 col-span-2">START/PAUZA</button>
+        <button id="jopek-btn" onclick="toggleJopek()" class="bg-amber-500/20 border border-amber-500/50 text-amber-300 font-black py-2 rounded-xl text-[9px] uppercase transition active:scale-95">🃏 JOPEK</button>
+        <button onclick="undoLastAction()" class="bg-slate-800 border border-amber-500/40 text-amber-300 font-bold py-2 rounded-xl text-[9px] uppercase transition active:scale-95">↩ COFNIJ</button>
+        <button onclick="nextTurn()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2 rounded-xl text-[9px] uppercase shadow-md transition active:scale-95">ZMIANA ➔</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="player-screen" class="hidden max-w-md mx-auto w-full flex-col justify-between flex-1 space-y-3">
+    <div class="bg-slate-900/90 p-3 rounded-2xl border border-slate-800 flex justify-between items-center text-xs">
+      <span id="player-welcome" class="text-slate-400 font-bold truncate">Gracz</span>
+      <span id="player-team-badge" class="font-black uppercase text-amber-400 truncate max-w-[150px]">Drużyna 1</span>
+    </div>
+
+    <div id="client-guesser-view" class="bg-slate-900/90 p-5 rounded-3xl border border-slate-800 text-center space-y-4 flex-1 flex flex-col justify-between shadow-2xl relative overflow-hidden">
+      <div id="client-progress-bar" class="absolute top-0 left-0 bottom-0 bg-red-500/10 transition-all duration-300 ease-linear pointer-events-none" style="width: 100%;"></div>
+
+      <div id="client-status-banner" class="bg-amber-500/10 border border-amber-500/30 p-3 rounded-2xl text-amber-300 font-black text-xs uppercase tracking-wide relative z-10">
+        TURA DRUŻYNY
+      </div>
+
+      <div id="client-challenge-banner" class="hidden bg-purple-500/20 border border-purple-500/50 p-2 rounded-xl text-purple-200 font-black text-xs uppercase tracking-wide relative z-10">
+        🎡 Wyzwanie Koła: <span id="challenge-text-client">Brak</span>
+      </div>
+
+      <div class="space-y-1 relative z-10 my-auto">
+        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Czas Tury</div>
+        <div id="client-timer" class="text-6xl font-black text-red-500 font-mono">60s</div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4 pt-3 border-t border-slate-800 relative z-10">
+        <div>
+          <p id="client-team1-label" class="text-[10px] text-slate-400 font-bold uppercase truncate">ALFA</p>
+          <p id="client-score-1" class="text-3xl font-black text-amber-400 font-mono">0</p>
+        </div>
+        <div>
+          <p id="client-team2-label" class="text-[10px] text-slate-400 font-bold uppercase truncate">BETA</p>
+          <p id="client-score-2" class="text-3xl font-black text-blue-400 font-mono">0</p>
+        </div>
+      </div>
+
+      <div id="describer-toggle-box" class="pt-1 relative z-10">
+        <button onclick="toggleDescriberView(true)" class="w-full bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black p-3.5 rounded-2xl uppercase text-xs shadow-lg shadow-amber-500/20 tracking-wider transition active:scale-95">
+          👁️ JESTEM OPISUJĄCYM (Pokaż Kartę)
+        </button>
+      </div>
+
+      <div class="pt-2 border-t border-slate-800/80 relative z-10">
+        <p class="text-[9px] font-bold text-slate-500 uppercase mb-1">Wyślij Reakcję na Żywo:</p>
+        <div class="flex justify-center gap-2">
+          <button onclick="sendEmoji('🔥')" class="bg-slate-800 hover:bg-slate-700 text-xl p-2 rounded-xl transition active:scale-95">🔥</button>
+          <button onclick="sendEmoji('💩')" class="bg-slate-800 hover:bg-slate-700 text-xl p-2 rounded-xl transition active:scale-95">💩</button>
+          <button onclick="sendEmoji('🤣')" class="bg-slate-800 hover:bg-slate-700 text-xl p-2 rounded-xl transition active:scale-95">🤣</button>
+          <button onclick="sendEmoji('👏')" class="bg-slate-800 hover:bg-slate-700 text-xl p-2 rounded-xl transition active:scale-95">👏</button>
+          <button onclick="sendEmoji('🧠')" class="bg-slate-800 hover:bg-slate-700 text-xl p-2 rounded-xl transition active:scale-95">🧠</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="client-card-view" class="hidden bg-slate-900 rounded-3xl border-2 border-amber-500 p-5 text-center flex-1 flex-col justify-between shadow-2xl space-y-3 animate-card">
+      <div class="flex justify-between items-center">
+        <span id="client-card-cat" class="text-[10px] font-black uppercase text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20">Kategoria</span>
+        <span id="client-card-timer" class="text-xs font-black text-red-400 font-mono">60s</span>
+      </div>
+
+      <div class="py-2">
+        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Opisujesz hasło:</p>
+        <h2 id="client-card-word" class="text-3xl font-black text-white uppercase tracking-wide">HASŁO</h2>
+      </div>
+
+      <div class="bg-slate-950/90 rounded-2xl p-4 border border-red-500/20 space-y-2">
+        <p class="text-[10px] font-bold text-red-400 uppercase tracking-widest">⛔ NIE UŻYWAJ SŁÓW:</p>
+        <div id="client-card-taboo" class="grid grid-cols-2 gap-2"></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="clientPassCard()" class="w-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-black p-3 rounded-xl text-xs uppercase border border-amber-500/40 active:scale-95 transition">
+          ⏩ Pasuj kartę (0)
+        </button>
+        <button onclick="toggleDescriberView(false)" class="w-full bg-slate-800 text-slate-300 font-bold p-3 rounded-xl text-xs uppercase border border-slate-700 active:scale-95 transition">
+          🙈 Schowaj kartę
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="custom-card-modal" class="hidden fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4 backdrop-blur-md">
+    <div class="bg-slate-900 border border-amber-500/40 p-5 rounded-3xl max-w-sm w-full space-y-3 shadow-2xl animate-card">
+      <h3 class="text-base font-black text-amber-400 uppercase text-center">➕ Dodaj Własne Hasło (Na Stałe)</h3>
+      <p class="text-[10px] text-slate-400 text-center">Hasło zostanie zapisane w Twoim telefonie i będzie pojawiać się w grze!</p>
+      
+      <div class="space-y-2 text-xs">
+        <input type="text" id="new-cat" placeholder="Kategoria (np. Nasza Paczka)" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-amber-400">
+        <input type="text" id="new-word" placeholder="Główne Hasło (np. Chłopski rozum)" class="w-full bg-slate-950 border border-amber-500/50 rounded-xl p-2.5 text-amber-300 font-bold focus:outline-none focus:border-amber-400">
+        
+        <p class="text-[10px] font-bold text-red-400 uppercase tracking-wider pt-1">4 Słowa TABU (Zakazane):</p>
+        <div class="grid grid-cols-2 gap-1.5">
+          <input type="text" id="new-taboo-1" placeholder="Tabu 1" class="bg-slate-950 border border-slate-800 rounded-lg p-2 text-red-200">
+          <input type="text" id="new-taboo-2" placeholder="Tabu 2" class="bg-slate-950 border border-slate-800 rounded-lg p-2 text-red-200">
+          <input type="text" id="new-taboo-3" placeholder="Tabu 3" class="bg-slate-950 border border-slate-800 rounded-lg p-2 text-red-200">
+          <input type="text" id="new-taboo-4" placeholder="Tabu 4" class="bg-slate-950 border border-slate-800 rounded-lg p-2 text-red-200">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-2">
+        <button onclick="saveCustomCardFromInput()" class="bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-black p-3 rounded-xl text-xs uppercase active:scale-95 transition">
+          💾 Zapisz Hasło
+        </button>
+        <button onclick="toggleCustomCardModal(false)" class="bg-slate-800 text-slate-400 font-bold p-3 rounded-xl text-xs uppercase">
+          Zamknij
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="wheel-modal" class="hidden fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4 backdrop-blur-md">
+    <div class="bg-slate-900 border border-amber-500/40 p-5 rounded-3xl max-w-sm w-full text-center space-y-3 shadow-2xl animate-card">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-black text-amber-400 uppercase tracking-wider">🎡 KOŁO ŻENADY SHOW</h3>
+        <button onclick="alert('ZASADY KOŁA ŻENADY:\n\n1. KIEDY KRĘCIĆ?\n- Po przegranej turze przez drużynę.\n- W przypadku remisu jako dogrywka.\n- Przed turą z Jopkiem dla utrudnienia.\n\n2. KTO WYKONUJE?\n- Opisujący z drużyny w następnej turze.\n\n3. SYNCHRONIZACJA:\n- Włosowane wyzwanie automatycznie pojawi się na ekranach wszystkich połączonych graczy!')" class="text-[10px] text-amber-400 border border-amber-500/40 px-2 py-0.5 rounded-full font-bold">❓ Zasady</button>
+      </div>
+      
+      <div class="relative inline-block my-1">
+        <canvas id="wheel-canvas" width="250" height="260" class="mx-auto border-4 border-slate-800 rounded-full shadow-lg"></canvas>
+        <div class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-2 w-0 h-0 border-l-8 border-l-transparent border-r-8 border-r-transparent border-t-[16px] border-t-amber-400 z-10"></div>
+      </div>
+
+      <div id="wheel-result" class="text-xs font-black text-amber-300 min-h-[24px] uppercase bg-slate-950 p-2 rounded-xl border border-slate-800">
+        Kliknij "Zakręć"!
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="spinWheel()" id="spin-btn" class="bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-black p-3 rounded-xl text-xs uppercase active:scale-95 transition">
+          🎰 ZAKRĘĆ!
+        </button>
+        <button onclick="toggleWheelModal(false)" class="bg-slate-800 text-slate-400 font-bold p-3 rounded-xl text-xs uppercase">
+          Zamknij
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="qr-modal" class="hidden fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4 backdrop-blur-md">
+    <div class="bg-slate-900 border border-slate-800 p-6 rounded-3xl max-w-sm w-full text-center space-y-4 shadow-2xl animate-card">
+      <h3 class="text-lg font-black text-amber-400 uppercase">Szybkie Dołączanie</h3>
+      <p class="text-xs text-slate-400">Zeskanuj aparatem w telefonie lub skopiuj link:</p>
+      
+      <div class="bg-white p-3 rounded-2xl inline-block shadow-inner">
+        <img id="qr-code-img" src="" alt="Kod QR Pokoju" class="w-40 h-40 mx-auto">
+      </div>
+
+      <div class="space-y-2">
+        <button onclick="copyRoomLink()" class="w-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold p-3 rounded-xl text-xs uppercase active:scale-95 transition">
+          📋 Kopiuj Bezpośredni Link
+        </button>
+        <button onclick="toggleQRModal(false)" class="w-full bg-slate-800 text-slate-400 font-bold p-2.5 rounded-xl text-xs uppercase">
+          Zamknij
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="victory-screen" class="hidden fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-4 backdrop-blur-md">
+    <div class="bg-slate-900 border-2 border-amber-500/60 p-6 rounded-3xl max-w-sm w-full text-center space-y-4 shadow-2xl animate-card">
+      <div class="text-5xl">🏆</div>
+      <div class="space-y-1">
+        <p class="text-xs font-bold text-amber-400 uppercase tracking-widest">Mecz Zakończony!</p>
+        <h2 id="winner-team-name" class="text-3xl font-black text-white uppercase">DRUŻYNA ALFA</h2>
+        <p class="text-emerald-400 font-extrabold text-sm">Wygrywa Starcie!</p>
+      </div>
+
+      <div class="bg-slate-950 p-3.5 rounded-2xl border border-slate-800 text-xs space-y-2">
+        <div class="flex justify-between border-b border-slate-800 pb-1">
+          <span class="text-slate-400">Wynik Meczowy:</span>
+          <span id="victory-score-summary" class="font-black text-amber-300 font-mono">15 : 12</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-400">Rozegranych Kart:</span>
+          <span id="victory-cards-summary" class="font-black text-slate-200 font-mono">34</span>
+        </div>
+      </div>
+
+      <div class="bg-red-500/10 border border-red-500/30 p-3 rounded-2xl text-left space-y-1">
+        <p class="text-[9px] font-black text-red-400 uppercase tracking-wider">🔥 Kara Meczowa dla Przegranych:</p>
+        <p id="penalty-text" class="text-xs font-bold text-red-200 italic">...</p>
+      </div>
+
+      <button onclick="closeVictoryScreen()" class="w-full bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black p-3.5 rounded-2xl uppercase text-xs shadow-lg shadow-amber-500/20 active:scale-95 transition">
+        🚀 Zagraj Ponownie / Reset
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // BAZA HASEŁ TABU (Domyślne + Własne dodane na stałe)
+    const defaultCards = [
+      // KULTOWE ZERO PRESJI
+      { cat: "Zero Presji", word: "Turlać bobra", taboo: ["Bober", "Turlać", "Kobieta", "Owłosienie"] },
+      { cat: "Zero Presji", word: "Bezrobotny diabeł", taboo: ["Szatan", "Diabeł", "Praca", "Bezrobotny"] },
+      { cat: "Zero Presji", word: "Alert RCB", taboo: ["SMS", "Telefon", "Ostrzeżenie", "Wiadomość"] },
+      { cat: "Zero Presji", word: "Woskowanie berła", taboo: ["Berło", "Wosk", "Zboczone", "Pociąg"] },
+      { cat: "Zero Presji", word: "Wojtek Termos Tremiszewski", taboo: ["Mistrz", "Termos", "Sędzia", "Prowadzący"] },
+      { cat: "Zero Presji", word: "Anioł stróż", taboo: ["Anioł", "Niebo", "Skrzydła", "Cieć"] },
+      { cat: "Zero Presji", word: "Karta na stół", taboo: ["Gra", "Karta", "Stół", "Rzucić"] },
+      { cat: "Zero Presji", word: "Bąk zabójca", taboo: ["Bąk", "Pierd", "Zabójca", "Pupa"] },
+      { cat: "Zero Presji", word: "Marek z widowni", taboo: ["Marek", "Widownia", "Bilety", "Siedzieć"] },
+      { cat: "Zero Presji", word: "Jopek", taboo: ["Podwojenie", "Gra", "Przegrywać", "Punkty"] },
+      { cat: "Zero Presji", word: "Niskorosły", taboo: ["Mały", "Karzeł", "Rzut", "Wzrost"] },
+      { cat: "Zero Presji", word: "Łukasz Lotek Lodkowski", taboo: ["Gruby", "Komik", "Bilety", "Stand-up"] },
+      { cat: "Zero Presji", word: "Rafał Pacześ", taboo: ["Bang", "Gdańsk", "Hasło", "Komik"] },
+      { cat: "Zero Presji", word: "Kacper Ruciński", taboo: ["Komik", "Scena", "Abelard", "Gdańsk"] },
+      { cat: "Zero Presji", word: "Wiolka Walaszczyk", taboo: ["Komiczka", "Głos", "Chłopak", "Scena"] },
+      { cat: "Zero Presji", word: "Robert Makłowicz", taboo: ["Gotować", "Chorwacja", "Jedzenie", "Papryka"] },
+      { cat: "Zero Presji", word: "Mariusz Pudzianowski", taboo: ["Strongman", "Ciężary", "Polska", "Taniec"] },
+      { cat: "Zero Presji", word: "Wyścigi dywanów", taboo: ["Dywan", "Bieganie", "Gra", "Podłoga"] },
+      { cat: "Zero Presji", word: "Rzepa na wizji", taboo: ["Warzywo", "Przebranie", "Biała", "Kacper"] },
+
+      // IMPREZA & GASTRO
+      { cat: "Impreza", word: "Kac gigant", taboo: ["Alkohol", "Głowa", "Wódka", "Picie"] },
+      { cat: "Impreza", word: "Kebab na grubym", taboo: ["Mięso", "Sos", "Bułka", "Frytki"] },
+      { cat: "Impreza", word: "Hot Dog z Żabki", taboo: ["Parówka", "Sklep", "Sos", "Ketchup"] },
+      { cat: "Impreza", word: "Chłopski rozum", taboo: ["Chłop", "Mądrość", "Logika", "Życie"] },
+      { cat: "Impreza", word: "Zgon w kiblu", taboo: ["Impreza", "Alkohol", "Łazienka", "Spać"] },
+
+      // SIŁOWNIA
+      { cat: "Siłownia", word: "Martwy ciąg", taboo: ["Sztanga", "Plecy", "Podłoga", "Chwyt"] },
+      { cat: "Siłownia", word: "Trenbolon", taboo: ["Sterydy", "Igła", "Testosteron", "Masa"] },
+      { cat: "Siłownia", word: "Białko serwatkowe", taboo: ["Odżywka", "Proszek", "Szejk", "Mleko"] },
+      { cat: "Siłownia", word: "Zakwasy", taboo: ["Ból", "Trening", "Mięśnie", "Regeneracja"] },
+      { cat: "Siłownia", word: "Omijanie nóg", taboo: ["Przysiady", "Cienkie", "Łydki", "Dzień"] },
+      { cat: "Siłownia", word: "Kreatyna", taboo: ["Proszek", "Woda", "Siła", "Monohydrat"] },
+
+      // SAMOCHODY
+      { cat: "Samochody", word: "Chiptuning u Mietka", taboo: ["Moc", "Konie", "Silnik", "Mapa"] },
+      { cat: "Samochody", word: "Handlarz mirek", taboo: ["Licznik", "Auto", "Niemiec", "Igła"] },
+      { cat: "Samochody", word: "Wycięty DPF", taboo: ["Dym", "Spaliny", "Wydech", "Filtr"] },
+      { cat: "Samochody", word: "Drift pod marketem", taboo: ["Ręczny", "Śnieg", "Opony", "Bok"] },
+      { cat: "Samochody", word: "Passat w TDI", taboo: ["Diesel", "Kombi", "Sąsiad", "Silnik"] },
+      { cat: "Samochody", word: "Zimny łokieć", taboo: ["Szyba", "Auto", "Ręka", "Szpan"] },
+
+      // POPKULTURA
+      { cat: "Popkultura", word: "Clickbait", taboo: ["Miniaturka", "Tytuł", "Kłamstwo", "Film"] },
+      { cat: "Popkultura", word: "Shrek", taboo: ["Ogr", "Bagno", "Osioł", "Fiona"] },
+      { cat: "Popkultura", word: "Titanic", taboo: ["Statek", "Góra", "Tonąć", "Ocean"] },
+      { cat: "Popkultura", word: "Kevin sam w domu", taboo: ["Święta", "Złodzieje", "Polsat", "Dom"] }
+    ];
+
+    const wheelOptions = [
+      "Akcent góralski 🏔️",
+      "Mów jak Makłowicz 🍷",
+      "Bez litery 'R' 🚫",
+      "Opisuj na stojąco 🚶",
+      "Mów z powagą Sędziego ⚖️",
+      "Minizm jak Rzepa 🎭",
+      "Rytm Hip-Hop 🎤",
+      "Gesty bez słów 🖐️"
+    ];
+
+    const penalties = [
+      "Przegrany Kapitan robi 10 pompek na żywo przed wszystkimi! 💪",
+      "Przegrana drużyna serwuje wygranym wybrane napoje/przekąski! 🍹",
+      "Przegrany kapitan wrzuca śmieszne selfie na grupę w przebraniu! 📸",
+      "Przegrani mówią z francuskim akcentem przez całą następną grę! 🥐"
+    ];
+
+    // STANY SIECIOWE P2P
+    let peer = null, connections = [], hostConn = null;
+    let roomCode = '', players = [];
+    let score1 = 0, score2 = 0, winScoreTarget = 15;
+    let team1Name = "ALFA", team2Name = "BETA";
+    let activeTeam = '1';
+    let defaultTime = 60, timeLeft = 60, timerTarget = null, timerInterval = null, isTimerRunning = false;
+    let jopekActive = false;
+    let currentChallenge = null;
+    let currentDeck = [], currentCard = null, totalCardsPlayed = 0;
+    let turnHistory = [];
+    let myTeam = '1', isDescriber = false, isAudioMuted = false;
+
+    // WCZYTYWANIE TRWAŁYCH WŁASNYCH HASEŁ Z LOCALSTORAGE
+    function getAllCards() {
+      const custom = JSON.parse(localStorage.getItem('tabu_custom_cards') || '[]');
+      return [...defaultCards, ...custom];
+    }
+
+    function saveCustomCardFromInput() {
+      const cat = document.getElementById('new-cat').value.trim() || "Własne";
+      const word = document.getElementById('new-word').value.trim();
+      const t1 = document.getElementById('new-taboo-1').value.trim();
+      const t2 = document.getElementById('new-taboo-2').value.trim();
+      const t3 = document.getElementById('new-taboo-3').value.trim();
+      const t4 = document.getElementById('new-taboo-4').value.trim();
+
+      if (!word || !t1 || !t2) return alert("Wpisz przynajmniej główne hasło i 2 słowa Tabu!");
+
+      const newCard = { cat, word, taboo: [t1, t2, t3 || "---", t4 || "---"] };
+      const custom = JSON.parse(localStorage.getItem('tabu_custom_cards') || '[]');
+      custom.push(newCard);
+      localStorage.setItem('tabu_custom_cards', JSON.stringify(custom));
+
+      alert(`Pomyślnie dodano nowe hasło: "${word}"! Zostało zapisane w telefonie.`);
+      toggleCustomCardModal(false);
+      
+      // Odśwież checklistę
+      refreshCategoryCheckboxes();
+    }
+
+    function toggleCustomCardModal(show) {
+      document.getElementById('custom-card-modal').className = show ? "fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4 backdrop-blur-md" : "hidden";
+    }
+
+    function refreshCategoryCheckboxes() {
+      const catContainer = document.getElementById('categories-checkboxes');
+      const allCards = getAllCards();
+      const uniqueCats = [...new Set(allCards.map(c => c.cat))];
+      catContainer.innerHTML = '';
+      uniqueCats.forEach(cat => {
+        const label = document.createElement('label');
+        label.className = "flex items-center gap-1.5 cursor-pointer text-slate-300 font-bold select-none";
+        label.innerHTML = `<input type="checkbox" value="${cat}" checked class="accent-amber-500 rounded"> ${cat}`;
+        catContainer.appendChild(label);
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      refreshCategoryCheckboxes();
+
+      // Auto-wypełnianie z URL
+      const params = new URLSearchParams(window.location.search);
+      const room = params.get('room') || params.get('kod');
+      if (room) document.getElementById('join-code').value = room;
+
+      drawWheel();
+    });
+
+    function updateTeamNamesFromInput() {
+      team1Name = document.getElementById('custom-team1').value.trim().toUpperCase() || "ALFA";
+      team2Name = document.getElementById('custom-team2').value.trim().toUpperCase() || "BETA";
+
+      document.getElementById('join-team1-btn').innerText = `🔥 Dołącz do ${team1Name}`;
+      document.getElementById('join-team2-btn').innerText = `⚡ Dołącz do ${team2Name}`;
+    }
+
+    function triggerHaptic(pattern) {
+      if ("vibrate" in navigator) {
+        try { navigator.vibrate(pattern); } catch(e) {}
+      }
+    }
+
+    function toggleAudioMute() {
+      isAudioMuted = !isAudioMuted;
+      document.getElementById('mute-btn').innerText = isAudioMuted ? "🔇" : "🔊";
+    }
+
+    function toggleQRModal(show) {
+      const modal = document.getElementById('qr-modal');
+      if (show) modal.classList.remove('hidden');
+      else modal.classList.add('hidden');
+    }
+
+    function copyRoomLink() {
+      const cleanCode = roomCode.replace('TABU-', '');
+      const link = window.location.origin + window.location.pathname + '?room=' + cleanCode;
+      navigator.clipboard.writeText(link).then(() => alert('Skopiowano bezpośredni link do pokoju!'));
+    }
+
+    // WEB AUDIO SYNTHESIZER
+    function playAudioFx(type) {
+      if (isAudioMuted) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (type === 'correct') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.2);
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+          osc.start(); osc.stop(ctx.currentTime + 0.3);
+        } else if (type === 'taboo') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(160, ctx.currentTime);
+          osc.frequency.linearRampToValueAtTime(70, ctx.currentTime + 0.3);
+          gain.gain.setValueAtTime(0.3, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+          osc.start(); osc.stop(ctx.currentTime + 0.3);
+        } else if (type === 'jopek') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(300, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.25);
+          gain.gain.setValueAtTime(0.25, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+          osc.start(); osc.stop(ctx.currentTime + 0.4);
+        } else if (type === 'victory') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(440, ctx.currentTime);
+          osc.frequency.setValueAtTime(554.37, ctx.currentTime + 0.15);
+          osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.3);
+          osc.frequency.setValueAtTime(880, ctx.currentTime + 0.45);
+          gain.gain.setValueAtTime(0.3, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.8);
+          osc.start(); osc.stop(ctx.currentTime + 0.8);
+        }
+      } catch(e) {}
+    }
+
+    // REAKCJE EMOJI NA ŻYWO
+    function sendEmoji(emoji) {
+      triggerHaptic([30]);
+      if (hostConn && hostConn.open) {
+        hostConn.send({ type: 'EMOJI', emoji: emoji });
+      } else if (peer && connections.length > 0) {
+        showFloatingEmoji(emoji);
+        connections.forEach(c => c.send({ type: 'SHOW_EMOJI', emoji: emoji }));
+      }
+    }
+
+    function showFloatingEmoji(emoji) {
+      const container = document.getElementById('emoji-container');
+      const el = document.createElement('div');
+      el.className = 'floating-emoji';
+      el.style.left = (20 + Math.random() * 60) + '%';
+      el.innerText = emoji;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 1800);
+    }
+
+    // LOGIKA HOST / SĘDZIA
+    function setupHost() {
+      updateTeamNamesFromInput();
+      defaultTime = parseInt(document.getElementById('select-round-time').value) || 60;
+      winScoreTarget = parseInt(document.getElementById('select-win-score').value) || 15;
+      timeLeft = defaultTime;
+
+      const checkedBoxes = Array.from(document.querySelectorAll('#categories-checkboxes input:checked')).map(cb => cb.value);
+      const allCards = getAllCards();
+      let filteredCards = allCards.filter(c => checkedBoxes.includes(c.cat));
+      if (filteredCards.length === 0) filteredCards = [...allCards];
+
+      currentDeck = [...filteredCards].sort(() => Math.random() - 0.5);
+      roomCode = 'TABU-' + Math.floor(1000 + Math.random() * 9000);
+      peer = new Peer(roomCode);
+
+      peer.on('open', (id) => {
+        document.getElementById('role-screen').classList.add('hidden');
+        document.getElementById('host-screen').classList.remove('hidden');
+        document.getElementById('host-screen').classList.add('flex');
+        document.getElementById('display-room-code').innerText = id;
+
+        const cleanCode = id.replace('TABU-', '');
+        const joinUrl = window.location.origin + window.location.pathname + '?room=' + cleanCode;
+        document.getElementById('qr-code-img').src = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent(joinUrl);
+        
+        showNextCard();
+        broadcastState();
+      });
+
+      peer.on('connection', (conn) => {
+        connections.push(conn);
+        conn.on('data', (data) => {
+          if (data.type === 'JOIN') {
+            players.push({ name: data.name, team: data.team });
+            renderPlayersHost();
+            broadcastState();
+          } else if (data.type === 'PASS_CARD') {
+            addPoint(0);
+          } else if (data.type === 'EMOJI') {
+            showFloatingEmoji(data.emoji);
+            connections.forEach(c => c.send({ type: 'SHOW_EMOJI', emoji: data.emoji }));
+          }
+        });
+      });
+    }
+
+    function renderPlayersHost() {
+      const listA = document.getElementById('host-list-1');
+      const listB = document.getElementById('host-list-2');
+      listA.innerHTML = ''; listB.innerHTML = '';
+      players.forEach(p => {
+        const li = document.createElement('li');
+        li.innerText = '• ' + p.name;
+        if (p.team === '1') listA.appendChild(li);
+        else listB.appendChild(li);
+      });
+    }
+
+    function broadcastState() {
+      updateHostScoreboardUI();
+      const state = { 
+        type: 'STATE', 
+        score1, 
+        score2, 
+        team1Name, 
+        team2Name, 
+        timeLeft,
+        timerTarget,
+        isTimerRunning,
+        activeTeam, 
+        currentCard,
+        jopekActive,
+        currentChallenge
+      };
+      connections.forEach(c => c.send(state));
+    }
+
+    // LOGIKA GRACZA
+    function joinGame(team) {
+      myTeam = team;
+      updateTeamNamesFromInput();
+      const name = document.getElementById('player-name').value.trim() || 'Gracz';
+      let code = document.getElementById('join-code').value.trim().toUpperCase();
+
+      if (!code) { alert('Wpisz Kod Pokoju!'); return; }
+      if (!code.startsWith('TABU-')) code = 'TABU-' + code;
+
+      peer = new Peer();
+      peer.on('open', () => {
+        hostConn = peer.connect(code);
+        hostConn.on('open', () => {
+          hostConn.send({ type: 'JOIN', name: name, team: team });
+          document.getElementById('role-screen').classList.add('hidden');
+          document.getElementById('player-screen').classList.remove('hidden');
+          document.getElementById('player-screen').classList.add('flex');
+          document.getElementById('player-welcome').innerText = `Nick: ${name}`;
+        });
+
+        hostConn.on('data', (data) => {
+          if (data.type === 'STATE') {
+            score1 = data.score1;
+            score2 = data.score2;
+            team1Name = data.team1Name;
+            team2Name = data.team2Name;
+            timeLeft = data.timeLeft;
+            timerTarget = data.timerTarget;
+            isTimerRunning = data.isTimerRunning;
+            activeTeam = data.activeTeam;
+            currentCard = data.currentCard;
+            jopekActive = data.jopekActive;
+            currentChallenge = data.currentChallenge;
+
+            updateClientUI();
+          } else if (data.type === 'SHOW_EMOJI') {
+            showFloatingEmoji(data.emoji);
+          } else if (data.type === 'VICTORY') {
+            triggerVictoryUI(data.winner, data.score1, data.score2, data.penalty);
+          }
+        });
+      });
+    }
+
+    function clientPassCard() {
+      if (hostConn && hostConn.open) {
+        hostConn.send({ type: 'PASS_CARD' });
+      }
+    }
+
+    // INTERFEJS HOST & CLIENT
+    function updateProgressBars() {
+      const pct = Math.max(0, Math.min(100, (timeLeft / defaultTime) * 100));
+      const hostBar = document.getElementById('host-progress-bar');
+      const clientBar = document.getElementById('client-progress-bar');
+      if (hostBar) hostBar.style.width = pct + '%';
+      if (clientBar) clientBar.style.width = pct + '%';
+    }
+
+    function updateHostScoreboardUI() {
+      document.getElementById('host-card-name1').innerText = team1Name;
+      document.getElementById('host-card-name2').innerText = team2Name;
+      document.getElementById('host-score-1').innerText = score1;
+      document.getElementById('host-score-2').innerText = score2;
+
+      document.getElementById('host-timer').innerText = timeLeft + 's';
+      document.getElementById('host-list-label1').innerText = `🔥 ${team1Name}:`;
+      document.getElementById('host-list-label2').innerText = `⚡ ${team2Name}:`;
+
+      const banner = document.getElementById('host-turn-banner');
+      if (activeTeam === '1') {
+        banner.className = "bg-amber-500/20 border border-amber-500/60 p-2 rounded-xl text-center text-amber-300 font-black text-xs uppercase tracking-wider shadow-lg animate-pulse";
+        banner.innerText = `🔥 TERAZ GRA: ${team1Name}`;
+      } else {
+        banner.className = "bg-blue-500/20 border border-blue-500/60 p-2 rounded-xl text-center text-blue-300 font-black text-xs uppercase tracking-wider shadow-lg animate-pulse";
+        banner.innerText = `⚡ TERAZ GRA: ${team2Name}`;
+      }
+
+      // Wyzwanie Koła na Banerze
+      const chalBanner = document.getElementById('active-challenge-banner');
+      const chalText = document.getElementById('challenge-text-host');
+      if (currentChallenge) {
+        chalText.innerText = currentChallenge;
+        chalBanner.classList.remove('hidden');
+      } else {
+        chalBanner.classList.add('hidden');
+      }
+
+      // Jopek badge
+      const jopekBadge = document.getElementById('jopek-badge');
+      const container = document.getElementById('host-card-container');
+      if (jopekActive) {
+        jopekBadge.classList.remove('hidden');
+        container.classList.add('jopek-glow');
+      } else {
+        jopekBadge.classList.add('hidden');
+        container.classList.remove('jopek-glow');
+      }
+
+      updateProgressBars();
+    }
+
+    function updateClientUI() {
+      document.getElementById('client-timer').innerText = timeLeft + 's';
+      document.getElementById('client-card-timer').innerText = timeLeft + 's';
+      document.getElementById('client-score-1').innerText = score1;
+      document.getElementById('client-score-2').innerText = score2;
+      
+      document.getElementById('client-team1-label').innerText = team1Name;
+      document.getElementById('client-team2-label').innerText = team2Name;
+
+      const myTeamName = myTeam === '1' ? team1Name : team2Name;
+      document.getElementById('player-team-badge').innerText = `DRUŻYNA ${myTeamName}`;
+
+      const isMyTurn = (myTeam === activeTeam);
+      const activeTeamName = activeTeam === '1' ? team1Name : team2Name;
+      const banner = document.getElementById('client-status-banner');
+      const toggleBox = document.getElementById('describer-toggle-box');
+
+      if (isMyTurn) {
+        banner.className = "bg-amber-500/20 border border-amber-500/50 p-3 rounded-2xl text-amber-300 font-black text-xs uppercase tracking-wide animate-pulse";
+        banner.innerText = `🔥 TURA TWOJEJ DRUŻYNY (${activeTeamName}) — ZGADUJECIE!`;
+        toggleBox.classList.remove('hidden');
+      } else {
+        banner.className = "bg-slate-800 border border-slate-700 p-3 rounded-2xl text-slate-400 font-black text-xs uppercase tracking-wide";
+        banner.innerText = `🤫 TURA PRZECIWNIKÓW (${activeTeamName}) — SIEDŹCIE CICHO!`;
+        toggleBox.classList.add('hidden');
+        isDescriber = false;
+      }
+
+      // Wyzwanie z Koła dla gracza
+      const chalClientBanner = document.getElementById('client-challenge-banner');
+      const chalClientText = document.getElementById('challenge-text-client');
+      if (currentChallenge) {
+        chalClientText.innerText = currentChallenge;
+        chalClientBanner.classList.remove('hidden');
+      } else {
+        chalClientBanner.classList.add('hidden');
+      }
+
+      if (currentCard) {
+        document.getElementById('client-card-cat').innerText = currentCard.cat + (jopekActive ? " 🃏 JOPEK x2!" : "");
+        document.getElementById('client-card-word').innerText = currentCard.word;
+        renderTabooPills('client-card-taboo', currentCard.taboo);
+      }
+
+      if (isDescriber && isMyTurn) {
+        document.getElementById('client-guesser-view').classList.add('hidden');
+        document.getElementById('client-card-view').classList.remove('hidden');
+        document.getElementById('client-card-view').classList.add('flex');
+      } else {
+        document.getElementById('client-guesser-view').classList.remove('hidden');
+        document.getElementById('client-card-view').classList.add('hidden');
+        document.getElementById('client-card-view').classList.remove('flex');
+      }
+
+      updateProgressBars();
+    }
+
+    function toggleDescriberView(showCard) {
+      isDescriber = showCard;
+      updateClientUI();
+    }
+
+    function renderTabooPills(containerId, tabooArray) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      tabooArray.slice(0, 4).forEach(w => {
+        const div = document.createElement('div');
+        div.className = "bg-red-500/20 border border-red-500/40 text-red-200 p-2 rounded-xl text-center font-black text-xs shadow-sm truncate";
+        div.innerText = w;
+        container.appendChild(div);
+      });
+    }
+
+    function showNextCard() {
+      const allCards = getAllCards();
+      if (currentDeck.length === 0) currentDeck = [...allCards].sort(() => Math.random() - 0.5);
+      document.getElementById('cards-left').innerText = `Karty: ${currentDeck.length}`;
+      
+      const rawCard = currentDeck.pop();
+      totalCardsPlayed++;
+      currentCard = { cat: rawCard.cat, word: rawCard.word, taboo: rawCard.taboo.slice(0, 4) };
+
+      document.getElementById('card-cat').innerText = currentCard.cat;
+      document.getElementById('card-word').innerText = currentCard.word;
+      renderTabooPills('card-taboo', currentCard.taboo);
+    }
+
+    // MECHANIKA JOPKA
+    function toggleJopek() {
+      jopekActive = !jopekActive;
+      playAudioFx('jopek');
+      triggerHaptic([80, 40, 80]);
+      broadcastState();
+    }
+
+    // PUNKTACJA & CZAS
+    function addPoint(pts) {
+      if (!currentCard) return;
+
+      const multiplier = jopekActive ? 2 : 1;
+      const actualPts = pts * multiplier;
+      const timeBonus = pts * 2 * multiplier;
+
+      turnHistory.push({
+        card: JSON.parse(JSON.stringify(currentCard)),
+        pts: actualPts,
+        timeBonus: timeBonus,
+        team: activeTeam,
+        wasJopek: jopekActive
+      });
+
+      if (pts > 0) {
+        playAudioFx('correct');
+        triggerHaptic([60]);
+        timeLeft += timeBonus;
+      } else if (pts < 0) {
+        playAudioFx('taboo');
+        triggerHaptic([100, 50, 100]);
+        timeLeft = Math.max(0, timeLeft + timeBonus);
+      } else {
+        triggerHaptic([30, 30]);
+      }
+
+      if (activeTeam === '1') score1 += actualPts; else score2 += actualPts;
+      
+      jopekActive = false; // Jopek zużyty na kartę
+      updateHistoryUI();
+
+      if (!checkWinCondition()) {
+        showNextCard();
+        broadcastState();
+      }
+    }
+
+    function undoLastAction() {
+      if (turnHistory.length === 0) return;
+      const last = turnHistory.pop();
+      
+      if (last.team === '1') score1 -= last.pts;
+      else score2 -= last.pts;
+
+      timeLeft = Math.max(0, timeLeft - last.timeBonus);
+      jopekActive = last.wasJopek;
+
+      currentCard = last.card;
+      document.getElementById('card-cat').innerText = currentCard.cat;
+      document.getElementById('card-word').innerText = currentCard.word;
+      renderTabooPills('card-taboo', currentCard.taboo);
+
+      updateHistoryUI();
+      broadcastState();
+    }
+
+    function updateHistoryUI() {
+      const historyBox = document.getElementById('turn-history-list');
+      if (turnHistory.length === 0) {
+        historyBox.innerHTML = `<span class="text-slate-600 italic">Brak akcji w tej turze</span>`;
+        return;
+      }
+
+      historyBox.innerHTML = '';
+      turnHistory.slice(-5).forEach(item => {
+        const badge = document.createElement('span');
+        const jTag = item.wasJopek ? "🃏 " : "";
+        if (item.pts > 0) {
+          badge.className = "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-md";
+          badge.innerText = `✅ ${jTag}${item.card.word} (+${item.pts})`;
+        } else if (item.pts < 0) {
+          badge.className = "bg-red-500/20 text-red-300 border border-red-500/30 px-2 py-0.5 rounded-md";
+          badge.innerText = `⛔ ${jTag}${item.card.word} (${item.pts})`;
+        } else {
+          badge.className = "bg-slate-700/50 text-slate-300 border border-slate-600 px-2 py-0.5 rounded-md";
+          badge.innerText = `⏩ ${item.card.word} (0)`;
+        }
+        historyBox.appendChild(badge);
+      });
+    }
+
+    function toggleTimer() {
+      if (isTimerRunning) {
+        clearInterval(timerInterval);
+        isTimerRunning = false;
+        timerTarget = null;
+        document.getElementById('toggle-timer-btn').innerText = "WZNOWIENIE";
+        broadcastState();
+      } else {
+        isTimerRunning = true;
+        timerTarget = Date.now() + timeLeft * 1000;
+        document.getElementById('toggle-timer-btn').innerText = "PAUZA";
+
+        timerInterval = setInterval(() => {
+          const remaining = Math.max(0, Math.ceil((timerTarget - Date.now()) / 1000));
+          timeLeft = remaining;
+
+          broadcastState();
+
+          if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            isTimerRunning = false;
+            timerTarget = null;
+            triggerHaptic([200, 100, 200]);
+            alert(`CZAS UPŁYNĄŁ!\n\nZmiana tury dla drugiej drużyny.`);
+            broadcastState();
+          }
+        }, 300);
+      }
+    }
+
+    function nextTurn() {
+      clearInterval(timerInterval);
+      isTimerRunning = false;
+      timerTarget = null;
+      jopekActive = false;
+      currentChallenge = null; // Czyszczenie wyzwania na nową turę
+      document.getElementById('toggle-timer-btn').innerText = "START/PAUZA";
+      activeTeam = activeTeam === '1' ? '2' : '1';
+      timeLeft = defaultTime;
+      turnHistory = [];
+      updateHistoryUI();
+      showNextCard();
+      broadcastState();
+    }
+
+    function checkWinCondition() {
+      if (winScoreTarget > 0) {
+        if (score1 >= winScoreTarget) { triggerVictory(team1Name); return true; }
+        else if (score2 >= winScoreTarget) { triggerVictory(team2Name); return true; }
+      }
+      return false;
+    }
+
+    function triggerVictory(winnerName) {
+      clearInterval(timerInterval);
+      isTimerRunning = false;
+      playAudioFx('victory');
+
+      const randPenalty = penalties[Math.floor(Math.random() * penalties.length)];
+      const data = { type: 'VICTORY', winner: winnerName, score1, score2, penalty: randPenalty };
+      connections.forEach(c => c.send(data));
+
+      triggerVictoryUI(winnerName, score1, score2, randPenalty);
+    }
+
+    function triggerVictoryUI(winnerName, finalS1, finalS2, randPenalty) {
+      document.getElementById('winner-team-name').innerText = winnerName;
+      document.getElementById('victory-score-summary').innerText = `${finalS1} : ${finalS2}`;
+      document.getElementById('victory-cards-summary').innerText = totalCardsPlayed;
+      document.getElementById('penalty-text').innerText = randPenalty;
+      document.getElementById('victory-screen').classList.remove('hidden');
+
+      if (typeof confetti === 'function') confetti({ particleCount: 130, spread: 80, origin: { y: 0.6 } });
+    }
+
+    function closeVictoryScreen() {
+      document.getElementById('victory-screen').classList.add('hidden');
+      score1 = 0; score2 = 0; totalCardsPlayed = 0; turnHistory = [];
+      nextTurn();
+    }
+
+    // KOŁO ŻENADY (CANVAS + P2P SYNC)
+    function toggleWheelModal(show) {
+      document.getElementById('wheel-modal').className = show ? "fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4 backdrop-blur-md" : "hidden";
+    }
+
+    function drawWheel() {
+      const canvas = document.getElementById('wheel-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const numSegments = wheelOptions.length;
+      const angle = (2 * Math.PI) / numSegments;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < numSegments; i++) {
+        ctx.beginPath();
+        ctx.fillStyle = i % 2 === 0 ? '#f59e0b' : '#1e293b';
+        ctx.moveTo(125, 130);
+        ctx.arc(125, 130, 115, i * angle, (i + 1) * angle);
+        ctx.fill();
+
+        // Tekst
+        ctx.save();
+        ctx.translate(125, 130);
+        ctx.rotate(i * angle + angle / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = i % 2 === 0 ? '#0f172a' : '#f8fafc';
+        ctx.font = "bold 10px Outfit";
+        ctx.fillText(wheelOptions[i].substring(0, 14), 105, 4);
+        ctx.restore();
+      }
+    }
+
+    let isSpinning = false;
+    function spinWheel() {
+      if (isSpinning) return;
+      isSpinning = true;
+      const resultEl = document.getElementById('wheel-result');
+      resultEl.innerText = "Losowanie...";
+
+      let speed = 0.3 + Math.random() * 0.2;
+      let currentAngle = 0;
+
+      const spinTimer = setInterval(() => {
+        currentAngle += speed;
+        speed *= 0.96;
+
+        if (speed < 0.005) {
+          clearInterval(spinTimer);
+          isSpinning = false;
+          const numSegments = wheelOptions.length;
+          const winnerIndex = Math.floor(((2 * Math.PI - (currentAngle % (2 * Math.PI))) / (2 * Math.PI)) * numSegments) % numSegments;
+          const winText = wheelOptions[winnerIndex];
+          resultEl.innerText = "Wyzwanie: " + winText;
+          currentChallenge = winText;
+          playAudioFx('jopek');
+          
+          // Rozsyłanie wyniku wyzwania do graczy
+          broadcastState();
+        }
+      }, 30);
+    }
+  </script>
+</body>
+</html>
